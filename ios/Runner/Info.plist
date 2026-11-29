@@ -7,7 +7,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>$(DEVELOPMENT_LANGUAGE)</string>
 	<key>CFBundleDisplayName</key>
-	<string>Presensi Lapangan</string>
+	<string>CN Presensi</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Aplikasi membutuhkan akses kamera depan untuk mengambil foto verifikasi saat Check-In dan Check-Out.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

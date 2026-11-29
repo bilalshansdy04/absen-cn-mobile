@@ -17,7 +17,7 @@ class PresensiApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-      title: 'Presensi Lapangan',
+      title: 'CN Presensi',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF059669)),
@@ -88,7 +88,7 @@ class _BootstrapScreenState extends State<_BootstrapScreen> {
             ),
             const SizedBox(height: 18),
             const Text(
-              'Presensi Lapangan',
+              'CN Presensi',
               style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
