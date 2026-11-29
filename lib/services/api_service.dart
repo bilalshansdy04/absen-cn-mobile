@@ -118,6 +118,53 @@ class ApiService {
     return _decodeResponse(res) as Map<String, dynamic>;
   }
 
+  static Future<List<Map<String, dynamic>>> getNameRequests() async {
+    final baseUrl = await ApiConfig.getBaseUrl();
+    final res = await httpClient.get(
+      Uri.parse('$baseUrl/api/v1/profile/name-request'),
+      headers: await _authHeaders(),
+    );
+    final data = _decodeResponse(res) as Map<String, dynamic>;
+    return (data['requests'] as List<dynamic>? ?? [])
+        .cast<Map<String, dynamic>>();
+  }
+
+  static Future<void> submitNameRequest({
+    required String requestedName,
+    String reason = '',
+  }) async {
+    final baseUrl = await ApiConfig.getBaseUrl();
+    final res = await httpClient.post(
+      Uri.parse('$baseUrl/api/v1/profile/name-request'),
+      headers: await _authHeaders(),
+      body: jsonEncode({
+        'requested_name': requestedName.trim(),
+        'reason': reason.trim(),
+      }),
+    );
+    _decodeResponse(res);
+  }
+
+  static Future<List<Map<String, dynamic>>> getNotifications() async {
+    final baseUrl = await ApiConfig.getBaseUrl();
+    final res = await httpClient.get(
+      Uri.parse('$baseUrl/api/v1/notifications'),
+      headers: await _authHeaders(),
+    );
+    final data = _decodeResponse(res) as Map<String, dynamic>;
+    return (data['notifications'] as List<dynamic>? ?? [])
+        .cast<Map<String, dynamic>>();
+  }
+
+  static Future<void> markNotificationsRead() async {
+    final baseUrl = await ApiConfig.getBaseUrl();
+    final res = await httpClient.post(
+      Uri.parse('$baseUrl/api/v1/notifications/read'),
+      headers: await _authHeaders(),
+    );
+    _decodeResponse(res);
+  }
+
   static Future<Map<String, dynamic>> submitAttendance({
     required String action, // 'check-in' or 'check-out'
     required File photoFile,

@@ -6,6 +6,7 @@ import '../services/api_service.dart';
 import 'camera_attendance_screen.dart';
 import 'change_password_screen.dart';
 import 'login_screen.dart';
+import 'notifications_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   final Map<String, dynamic> user;
@@ -21,6 +22,10 @@ class _HomeScreenState extends State<HomeScreen> {
   bool _loading = true;
   String? _error;
 
+  String _displayName = '';
+  int _unreadCount = 0;
+  List<Map<String, dynamic>> _nameRequests = [];
+
   String _status = 'NOT_CHECKED_IN';
   Map<String, dynamic>? _todayLog;
   List<Map<String, dynamic>> _history = [];
@@ -32,6 +37,7 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   void initState() {
     super.initState();
+    _displayName = widget.user['full_name']?.toString() ?? 'Anggota';
     _fetchStatus();
     _clockTimer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (mounted) {
@@ -63,11 +69,24 @@ class _HomeScreenState extends State<HomeScreen> {
 
       final rawHistory = (data['history'] as List<dynamic>? ?? [])
           .cast<Map<String, dynamic>>();
+      final userObj = data['user'] as Map<String, dynamic>?;
+      final unread = (data['unread_notifications_count'] as num?)?.toInt() ?? 0;
+
+      // Muat status pengajuan perubahan nama terbaru (opsional, non-blocking)
+      List<Map<String, dynamic>> nameReqs = _nameRequests;
+      try {
+        nameReqs = await ApiService.getNameRequests();
+      } catch (_) {}
 
       setState(() {
         _status = data['status']?.toString() ?? 'NOT_CHECKED_IN';
         _todayLog = data['today_log'] as Map<String, dynamic>?;
         _history = rawHistory;
+        _unreadCount = unread;
+        _nameRequests = nameReqs;
+        if (userObj != null && userObj['full_name'] != null) {
+          _displayName = userObj['full_name'].toString();
+        }
         _nowServer = DateTime.now().add(_serverOffset);
       });
     } on ApiException catch (e) {
@@ -347,7 +366,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final fullName = widget.user['full_name']?.toString() ?? 'Anggota';
+    final fullName = _displayName.isNotEmpty
+        ? _displayName
+        : (widget.user['full_name']?.toString() ?? 'Anggota');
     final empCode = widget.user['employee_code']?.toString() ?? '';
 
     return Scaffold(
@@ -377,6 +398,48 @@ class _HomeScreenState extends State<HomeScreen> {
             icon: const Icon(Icons.refresh),
             tooltip: 'Muat ulang',
             onPressed: _fetchStatus,
+          ),
+          IconButton(
+            tooltip: 'Notifikasi',
+            onPressed: () async {
+              await Navigator.of(context).push(
+                MaterialPageRoute(
+                  builder: (_) => const NotificationsScreen(),
+                ),
+              );
+              _fetchStatus();
+            },
+            icon: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                const Icon(Icons.notifications_outlined),
+                if (_unreadCount > 0)
+                  Positioned(
+                    right: -4,
+                    top: -4,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1.5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFDC2626),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      constraints: const BoxConstraints(minWidth: 18),
+                      child: Text(
+                        _unreadCount > 99 ? '99+' : '$_unreadCount',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 10,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
@@ -864,10 +927,148 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  Future<void> _openNameChangeForm() async {
+    final nameCtrl = TextEditingController(text: _displayName);
+    final reasonCtrl = TextEditingController();
+    bool submitting = false;
+    String? formError;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            20,
+            20,
+            MediaQuery.of(ctx).viewInsets.bottom + 24,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const Text(
+                'Ajukan Perubahan Nama',
+                style: TextStyle(
+                  fontSize: 17,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF0F172A),
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Perubahan nama akan diterapkan setelah disetujui (ACC) oleh Admin.',
+                style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
+              ),
+              const SizedBox(height: 16),
+              if (formError != null) ...[
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  margin: const EdgeInsets.only(bottom: 12),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFEF2F2),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFFFECACA)),
+                  ),
+                  child: Text(
+                    formError!,
+                    style: const TextStyle(
+                      color: Color(0xFFB91C1C),
+                      fontSize: 12,
+                    ),
+                  ),
+                ),
+              ],
+              TextField(
+                controller: nameCtrl,
+                decoration: InputDecoration(
+                  labelText: 'Nama Baru',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonCtrl,
+                decoration: InputDecoration(
+                  labelText: 'Alasan (Opsional)',
+                  hintText: 'Contoh: Perbaikan ejaan nama',
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              FilledButton(
+                onPressed: submitting
+                    ? null
+                    : () async {
+                        final newName = nameCtrl.text.trim();
+                        if (newName.length < 2) {
+                          setModalState(
+                            () => formError = 'Nama baru minimal 2 karakter.',
+                          );
+                          return;
+                        }
+                        setModalState(() {
+                          submitting = true;
+                          formError = null;
+                        });
+                        try {
+                          await ApiService.submitNameRequest(
+                            requestedName: newName,
+                            reason: reasonCtrl.text,
+                          );
+                          if (ctx.mounted) Navigator.pop(ctx);
+                          if (mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Pengajuan perubahan nama dikirim ke admin.',
+                                ),
+                              ),
+                            );
+                            _fetchStatus();
+                          }
+                        } catch (e) {
+                          setModalState(() {
+                            submitting = false;
+                            formError = e.toString();
+                          });
+                        }
+                      },
+                style: FilledButton.styleFrom(
+                  backgroundColor: const Color(0xFF059669),
+                  padding: const EdgeInsets.symmetric(vertical: 14),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+                child: Text(
+                  submitting ? 'Mengirim...' : 'Kirim Pengajuan',
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildProfileTab() {
-    final fullName = widget.user['full_name']?.toString() ?? 'Anggota';
+    final fullName = _displayName.isNotEmpty
+        ? _displayName
+        : (widget.user['full_name']?.toString() ?? 'Anggota');
     final empCode = widget.user['employee_code']?.toString() ?? '-';
     final roleLabel = widget.user['role_label']?.toString() ?? 'Operasional';
+    final latestReq = _nameRequests.isNotEmpty ? _nameRequests.first : null;
+    final hasPending = latestReq?['status'] == 'PENDING';
 
     return ListView(
       key: const ValueKey('tab-profile'),
@@ -927,6 +1128,37 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           child: Column(
             children: [
+              ListTile(
+                leading: const Icon(
+                  Icons.edit_note_rounded,
+                  color: Color(0xFF0284C7),
+                ),
+                title: const Text(
+                  'Ajukan Perubahan Nama',
+                  style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14),
+                ),
+                subtitle: latestReq == null
+                    ? null
+                    : Text(
+                        latestReq['status'] == 'PENDING'
+                            ? 'Menunggu ACC: "${latestReq['requested_name']}"'
+                            : latestReq['status'] == 'APPROVED'
+                                ? 'Disetujui: "${latestReq['requested_name']}"'
+                                : 'Ditolak${latestReq['admin_note'] != null ? ' (${latestReq['admin_note']})' : ''}',
+                        style: TextStyle(
+                          fontSize: 12,
+                          color: latestReq['status'] == 'PENDING'
+                              ? const Color(0xFFD97706)
+                              : latestReq['status'] == 'APPROVED'
+                                  ? const Color(0xFF059669)
+                                  : const Color(0xFFDC2626),
+                        ),
+                      ),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                enabled: !hasPending,
+                onTap: hasPending ? null : _openNameChangeForm,
+              ),
+              const Divider(height: 1),
               ListTile(
                 leading: const Icon(
                   Icons.lock_reset_rounded,
