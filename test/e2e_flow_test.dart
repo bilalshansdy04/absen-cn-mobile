@@ -51,6 +51,12 @@ void main() {
               'today_date': '2026-11-28',
               'status': 'NOT_CHECKED_IN',
               'today_log': null,
+              'unread_notifications_count': 2,
+              'user': {
+                'id': 'u-1',
+                'employee_code': 'MBR-014',
+                'full_name': 'Budi Santoso',
+              },
               'history': [],
             }),
             200,
@@ -106,6 +112,12 @@ void main() {
                 'check_out_address': 'Jl. Raya Gempol, Pasuruan',
                 'check_out_tg_file_id': 'tg-out-456',
               },
+              'unread_notifications_count': 2,
+              'user': {
+                'id': 'u-1',
+                'employee_code': 'MBR-014',
+                'full_name': 'Budi Santoso',
+              },
               'history': [
                 {
                   'id': 'log-1',
@@ -121,6 +133,31 @@ void main() {
             }),
             200,
           );
+        }
+        if (req.url.path.endsWith('/api/v1/profile/name-request')) {
+          return http.Response(jsonEncode({'requests': []}), 200);
+        }
+        if (req.url.path.endsWith('/api/v1/notifications')) {
+          return http.Response(
+            jsonEncode({
+              'notifications': [
+                {
+                  'id': 'n-1',
+                  'title': 'Briefing Pagi',
+                  'message': 'Kumpul pukul 07:30 WIB.',
+                  'category': 'IMPORTANT',
+                  'target_type': 'ALL',
+                  'created_by': 'CUST-001',
+                  'created_at': '2026-11-29 07:00:00',
+                  'is_read': false,
+                },
+              ],
+            }),
+            200,
+          );
+        }
+        if (req.url.path.endsWith('/api/v1/notifications/read')) {
+          return http.Response(jsonEncode({'ok': true}), 200);
         }
         return http.Response('{}', 404);
       });
@@ -171,8 +208,16 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
 
+      expect(find.text('Ajukan Perubahan Nama'), findsOneWidget);
       expect(find.text('Ubah Kata Sandi'), findsOneWidget);
       expect(find.text('Keluar dari Akun'), findsOneWidget);
+
+      // Buka halaman Notifikasi dari ikon lonceng
+      await tester.tap(find.byIcon(Icons.notifications_outlined));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Notifikasi'), findsOneWidget);
+      expect(find.text('Briefing Pagi'), findsOneWidget);
     },
   );
 }
