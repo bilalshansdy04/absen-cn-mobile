@@ -50,10 +50,13 @@ jobs:
         env:
           API_URL: ${{ inputs.api_base_url || vars.API_BASE_URL }}
         run: |
+          TAG="${{ inputs.tag_name || github.ref_name }}"
+          BUILD_NAME="${TAG#v}"
+          BUILD_NUMBER="${{ github.run_number }}"
           if [ -n "$API_URL" ]; then
-            flutter build apk --release --android-skip-build-dependency-validation --dart-define=API_BASE_URL="$API_URL"
+            flutter build apk --release --android-skip-build-dependency-validation --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER" --dart-define=API_BASE_URL="$API_URL"
           else
-            flutter build apk --release --android-skip-build-dependency-validation
+            flutter build apk --release --android-skip-build-dependency-validation --build-name="$BUILD_NAME" --build-number="$BUILD_NUMBER"
           fi
 
       - name: Prepare APK artifact
